@@ -1,0 +1,167 @@
+/* Identidade: barbearia clássica — creme, couro marrom, dourado envelhecido,
+   poste de barbeiro (listras vermelho/branco/azul) no topo. Nada de neon. */
+:root {
+  --creme: #f3ead8;
+  --papel: #fdf8ec;
+  --couro: #4a2f23;
+  --couro-claro: #6b4632;
+  --dourado: #b8862f;
+  --vermelho: #a63a2e;
+  --azul: #33526b;
+  --linha: #ddcdaa;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--creme);
+  color: var(--couro);
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.poste {
+  height: 18px;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--vermelho) 0 22px,
+    #fdf8ec 22px 44px,
+    var(--azul) 44px 66px,
+    #fdf8ec 66px 88px
+  );
+  border-bottom: 3px solid var(--couro);
+}
+
+.pagina { max-width: 1160px; margin: 0 auto; padding: 26px 20px 48px; }
+
+.cabecalho { text-align: center; border-bottom: 3px double var(--dourado); padding-bottom: 18px; }
+.selo { letter-spacing: 0.24em; font-size: 12px; color: var(--vermelho); font-weight: bold; margin: 0; }
+h1 { font-size: clamp(38px, 6vw, 62px); margin: 8px 0; color: var(--couro); letter-spacing: 0.01em; }
+.subtitulo { margin: 0 auto; max-width: 640px; font-style: italic; font-size: 17px; }
+
+.nota-exemplo {
+  background: #f7ead0; border: 1px dashed var(--dourado);
+  padding: 10px 14px; border-radius: 4px;
+}
+
+.resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 18px 0; }
+.cartao {
+  background: var(--papel); border: 1px solid var(--linha); border-top: 4px solid var(--dourado);
+  padding: 14px 16px; border-radius: 4px; box-shadow: 2px 2px 0 rgba(74, 47, 35, 0.14);
+}
+.cartao span { display: block; font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.08em; }
+.cartao strong { font-size: 28px; color: var(--couro); }
+.cartao strong.menor { font-size: 17px; }
+
+.aviso { background: #e7efdd; border-left: 5px solid #4c7a3f; padding: 10px 14px; }
+
+.colunas { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+@media (max-width: 940px) { .colunas { grid-template-columns: 1fr; } }
+
+.painel {
+  background: var(--papel); border: 1px solid var(--linha); border-radius: 6px;
+  padding: 18px; box-shadow: 2px 2px 0 rgba(74, 47, 35, 0.12);
+}
+.lateral { display: grid; gap: 18px; }
+h2 { margin: 20px 0 10px; font-size: 20px; color: var(--couro-claro); }
+h2:first-child { margin-top: 0; }
+
+button, input { font: inherit; }
+button { cursor: pointer; }
+
+.dias { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip, .profissional, .servico, .hora {
+  background: #fff; border: 1.5px solid var(--linha); border-radius: 6px;
+  padding: 9px 13px; color: var(--couro); text-align: left;
+}
+.chip small, .profissional small, .servico small { display: block; color: #8a6f52; font-size: 12.5px; }
+.chip.ativo, .profissional.ativo, .servico.ativo, .hora.ativo {
+  border-color: var(--couro); background: var(--couro); color: var(--creme);
+}
+.chip.ativo small, .profissional.ativo small, .servico.ativo small { color: #e8d9b8; }
+.dias input[type="date"] {
+  border: 1.5px solid var(--linha); border-radius: 6px; padding: 8px 10px; background: #fff;
+}
+
+.profissionais { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.servicos { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.servico { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.servico .preco { text-align: right; font-weight: bold; white-space: nowrap; }
+.servico .preco small { text-align: right; }
+
+.grade { display: flex; flex-wrap: wrap; gap: 7px; }
+.hora { padding: 8px 11px; font-variant-numeric: tabular-nums; }
+.hora:disabled {
+  cursor: not-allowed; background: #efe6d2; color: #b3a284;
+  text-decoration: line-through; border-color: #e3d5b5;
+}
+.legenda, .vazio { font-style: italic; color: #8a6f52; }
+.fechado { font-size: 17px; }
+
+.formulario { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 620px) { .formulario { grid-template-columns: 1fr; } }
+.formulario label { display: grid; gap: 5px; font-weight: bold; font-size: 14px; }
+.formulario input {
+  padding: 10px 12px; border: 1.5px solid var(--linha); border-radius: 6px; background: #fff;
+}
+.botao-principal {
+  grid-column: 1 / -1; background: var(--vermelho); color: #fff; border: none;
+  padding: 14px; border-radius: 6px; font-size: 17px; font-weight: bold; letter-spacing: 0.02em;
+}
+.botao-principal:hover { background: #8c2f24; }
+
+.agenda-dia, .caixa { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.agenda-dia li {
+  display: flex; gap: 12px; align-items: flex-start;
+  border: 1.5px dashed var(--dourado); border-radius: 6px; padding: 11px 12px; background: #fff;
+}
+.agenda-dia li.concluido { opacity: 0.62; }
+.ticket-hora { font-weight: bold; font-size: 18px; min-width: 64px; color: var(--vermelho); }
+.ticket-hora small, .ticket-info small, .caixa small { display: block; color: #8a6f52; font-size: 12.5px; font-weight: normal; }
+.ticket-info { flex: 1; }
+.ticket-acoes { display: grid; gap: 6px; }
+.ticket-acoes button, .restaurar {
+  background: #efe3c2; border: 1px solid var(--linha); border-radius: 4px;
+  padding: 6px 10px; color: var(--couro); font-size: 13.5px;
+}
+.caixa li {
+  display: flex; justify-content: space-between; gap: 10px;
+  border-bottom: 1px dotted var(--linha); padding-bottom: 8px;
+}
+.restaurar { margin-top: 14px; }
+
+footer { margin-top: 28px; text-align: center; font-style: italic; color: #8a6f52; }
+
+/* Entrada / conta — mesma cara de barbearia clássica: papel, couro, dourado. */
+.cartao-login {
+  max-width: 480px; margin: 34px auto 0; background: var(--papel);
+  border: 1px solid var(--linha); border-top: 5px solid var(--dourado);
+  border-radius: 6px; padding: 24px; box-shadow: 3px 3px 0 rgba(74, 47, 35, 0.14);
+}
+.cartao-login h2 { margin-top: 0; text-align: center; }
+.login-texto { font-style: italic; margin: 0 0 16px; }
+.formulario-login { display: grid; gap: 12px; }
+.formulario-login label { display: grid; gap: 5px; font-weight: bold; font-size: 14px; }
+.formulario-login input {
+  padding: 10px 12px; border: 1.5px solid var(--linha); border-radius: 6px; background: #fff;
+  color: var(--couro);
+}
+.formulario-login .botao-principal:disabled { opacity: 0.6; cursor: wait; }
+.erro-auth {
+  margin: 0; background: #f9e2dc; border-left: 5px solid var(--vermelho); padding: 10px 14px;
+}
+.alternar-auth {
+  margin-top: 16px; width: 100%; background: transparent; border: none;
+  color: var(--vermelho); font-weight: bold; text-decoration: underline; padding: 6px;
+  font-size: 15px;
+}
+.alternar-auth:hover { background: #f7ead0; }
+.barra-usuario {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  flex-wrap: wrap; background: #e7efdd; border: 1px solid #4c7a3f;
+  padding: 9px 14px; border-radius: 4px; margin: 16px 0 0;
+}
+.barra-usuario button {
+  background: #efe3c2; border: 1px solid var(--linha); border-radius: 4px;
+  padding: 6px 14px; color: var(--couro); font-weight: bold;
+}
