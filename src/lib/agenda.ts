@@ -192,8 +192,35 @@ export interface NovoAgendamento {
 }
 
 export function telefoneValido(telefone: string): boolean {
-  const digitos = telefone.replace(/\D/g, "");
+  let digitos = telefone.replace(/\D/g, "");
+  // +55 (código do Brasil) colado do WhatsApp também vale.
+  if ((digitos.length === 12 || digitos.length === 13) && digitos.startsWith("55")) {
+    digitos = digitos.slice(2);
+  }
   return digitos.length === 10 || digitos.length === 11;
+}
+
+/** Data AAAA-MM-DD que existe no calendário (2026-02-31 e 2026-13-01 não). */
+export function dataValida(dataISO: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dataISO)) return false;
+  const [ano, mes, dia] = dataISO.split("-").map(Number);
+  const d = new Date(Date.UTC(ano, mes - 1, dia));
+  return d.getUTCFullYear() === ano && d.getUTCMonth() === mes - 1 && d.getUTCDate() === dia;
+}
+
+/** Filtra agendamento corrompido do storage em vez de quebrar a grade. */
+export function sanitizarAgendamentos(valor: unknown): Agendamento[] | null {
+  if (!Array.isArray(valor)) return null;
+  return valor.filter((a): a is Agendamento => {
+    if (typeof a !== "object" || a === null) return false;
+    const x = a as Partial<Agendamento>;
+    return typeof x.id === "string" && typeof x.cliente === "string"
+      && typeof x.telefone === "string" && typeof x.servicoId === "string"
+      && typeof x.profissionalId === "string"
+      && typeof x.data === "string" && dataValida(x.data)
+      && typeof x.inicioMin === "number" && Number.isFinite(x.inicioMin)
+      && (x.status === "confirmado" || x.status === "concluido" || x.status === "cancelado");
+  });
 }
 
 /** Lista de erros (vazia = pode agendar). */
@@ -210,7 +237,7 @@ export function validarNovoAgendamento(
   const servico = servicos.find((s) => s.id === novo.servicoId);
   if (!servico) erros.push("Escolhe um serviço.");
   if (!profissionais.some((p) => p.id === novo.profissionalId)) erros.push("Escolhe um profissional.");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(novo.data)) erros.push("Data inválida.");
+  if (!dataValida(novo.data)) erros.push("Data inválida.");
   if (erros.length || !servico) return erros;
 
   if (!expedienteDoDia(novo.data)) erros.push("Domingo a barbearia tá fechada, mano.");

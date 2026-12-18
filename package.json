@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Agendador pra barbearia/salão em React + Vite + TypeScript: grade sem conflito, profissionais, serviços, caixa do dia. Dados fictícios, só no navegador.",
+  "description": "Agendador pra barbearia/salão em React + Vite + TypeScript: grade sem conflito, profissionais, serviços, caixa do dia. Dados fictícios de exemplo; conta e dados no banco (Vercel Blob privado).",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@vercel/blob": "^3.0.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

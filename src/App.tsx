@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   agendamentosDoDia,
   formatarBRL,
@@ -12,6 +12,7 @@ import {
   PROFISSIONAIS,
   proximosAgendamentos,
   receitaDoDia,
+  sanitizarAgendamentos,
   receitaPorProfissional,
   SERVICOS,
   somarDias,
@@ -22,7 +23,7 @@ import {
 } from "./lib/agenda";
 import { criarAuth, type Usuario } from "./lib/auth";
 
-/** Chave antiga (antes do login): a primeira conta criada herda esses dados. */
+/** Chave antiga (era localStorage): migra pra conta no primeiro login. */
 const CHAVE_LEGADA = "barbearia-agenda-v1";
 const auth = criarAuth("barbearia-agenda");
 
@@ -52,49 +53,61 @@ export default function App() {
   const [telefone, setTelefone] = useState("");
   const [aviso, setAviso] = useState("");
 
-  // Abre a agenda DA CONTA: só os agendamentos dela. Conta nova (sem dados
-  // salvos) começa com os exemplos fictícios pra demonstrar.
-  function abrirConta(u: Usuario, primeiraConta: boolean) {
-    if (primeiraConta) auth.migrarLegado(u.id, CHAVE_LEGADA);
-    let carregou = false;
-    try {
-      const salvo = localStorage.getItem(auth.chaveDados(u.id));
-      if (salvo) {
-        const lista = JSON.parse(salvo) as Agendamento[];
-        if (Array.isArray(lista)) {
-          setAgendamentos(lista);
-          carregou = true;
-        }
+  const ultimoSalvoRef = useRef<string | null>(null);
+
+  // Abre a agenda DA CONTA a partir do banco (sincroniza entre aparelhos).
+  // Sem dados no servidor + agenda antiga neste navegador (mesmo e-mail) =
+  // migra pra cima. Conta nova começa com os exemplos fictícios.
+  async function abrirConta(u: Usuario) {
+    const dados = await auth.carregarDados<Agendamento[]>();
+    if (dados) {
+      const lista = sanitizarAgendamentos(dados);
+      if (!lista) throw new Error("Os dados da tua conta vieram estranhos do servidor. Recarrega aí.");
+      ultimoSalvoRef.current = JSON.stringify(lista);
+      setAgendamentos(lista);
+    } else {
+      const antigos = auth.lerDadosLocaisAntigos(u.email, CHAVE_LEGADA);
+      const listaAntiga = antigos ? sanitizarAgendamentos(antigos.dados) : null;
+      if (antigos && listaAntiga) {
+        await auth.salvarDados(listaAntiga);
+        antigos.limpar();
+        ultimoSalvoRef.current = JSON.stringify(listaAntiga);
+        setAgendamentos(listaAntiga);
+        setAviso("☁️ Tua agenda que tava só neste navegador subiu pra tua conta — agora sincroniza entre aparelhos.");
+      } else {
+        ultimoSalvoRef.current = null; // exemplos serão salvos na conta
+        setAgendamentos(gerarExemplos(hoje));
       }
-    } catch {
-      /* dado corrompido: fica o exemplo fictício */
     }
-    if (!carregou) setAgendamentos(gerarExemplos(hoje));
     setUsuario(u);
     setPronto(true);
   }
 
-  // Sessão salva neste navegador? Volta direto pra agenda da conta.
+  // Sessão aberta (cookie)? Volta direto pra agenda da conta.
   useEffect(() => {
     auth
       .sessaoAtual()
-      .then((u) => {
-        if (u) abrirConta(u, false);
+      .then(async (u) => {
+        if (u) await abrirConta(u);
       })
-      .catch(() => {
-        /* sem WebCrypto/sessão: fica na tela de entrada */
+      .catch((e) => {
+        setErroAuth(e instanceof Error ? e.message : "Não deu pra conferir tua sessão.");
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Salva só na chave da conta logada, e só depois de carregar os dados dela.
+  // Salva no banco (debounce), só depois de carregar os dados da conta.
   useEffect(() => {
     if (!usuario || !pronto) return;
-    try {
-      localStorage.setItem(auth.chaveDados(usuario.id), JSON.stringify(agendamentos));
-    } catch {
-      /* sem espaço/permissão: segue sem salvar */
-    }
+    const payload = JSON.stringify(agendamentos);
+    if (payload === ultimoSalvoRef.current) return;
+    const timer = setTimeout(() => {
+      auth
+        .salvarDados(agendamentos)
+        .then(() => { ultimoSalvoRef.current = payload; })
+        .catch(() => setAviso("⚠️ Não consegui salvar no servidor agora — confere a internet. A alteração tá na tela e tento de novo na próxima mexida."));
+    }, 600);
+    return () => clearTimeout(timer);
   }, [agendamentos, usuario, pronto]);
 
   async function enviarAuth(e: React.FormEvent) {
@@ -103,20 +116,18 @@ export default function App() {
     setOcupadoAuth(true);
     try {
       if (modoAuth === "cadastrar") {
-        const { usuario: u, primeiraConta } = await auth.cadastrar(
+        const { usuario: u } = await auth.cadastrar(
           authForm.nome,
           authForm.email,
           authForm.senha,
         );
-        abrirConta(u, primeiraConta);
+        await abrirConta(u);
         setAviso(
-          primeiraConta
-            ? `Conta criada, ${u.nome.split(" ")[0]}! Se já tinha agenda neste navegador, ela veio pra tua conta.`
-            : `Conta criada, ${u.nome.split(" ")[0]}! Tua agenda começa com exemplos fictícios.`,
+          `Conta criada, ${u.nome.split(" ")[0]}! Se já tinha agenda neste navegador com esse e-mail, ela subiu pra tua conta; senão, começa com exemplos fictícios.`,
         );
       } else {
         const u = await auth.entrar(authForm.email, authForm.senha);
-        abrirConta(u, false);
+        await abrirConta(u);
         setAviso(`Bem-vindo de volta, ${u.nome.split(" ")[0]}! Cadeira te esperando. ✂`);
       }
       setAuthForm({ nome: "", email: "", senha: "" });
@@ -203,9 +214,10 @@ export default function App() {
         <section className="cartao-login" aria-label={modoAuth === "entrar" ? "Entrar" : "Criar conta"}>
           <h2>{modoAuth === "entrar" ? "Entra pra ver tua agenda" : "Cria a conta da tua barbearia"}</h2>
           <p className="login-texto">
-            Cada barbearia/salão tem a própria agenda: uma conta não enxerga os clientes
-            da outra. A senha fica guardada só como hash com salt (nunca em texto puro),
-            neste navegador, sem servidor.
+            Cada barbearia/salão tem a própria agenda no banco: uma conta não enxerga os
+            clientes da outra, e os agendamentos sincronizam entre celular e PC. Senha só
+            como hash com salt no servidor. Já tinha conta neste navegador? Entra com o
+            mesmo e-mail que tua agenda sobe pra conta.
           </p>
           <form className="formulario-login" onSubmit={enviarAuth}>
             {modoAuth === "cadastrar" && (
@@ -269,8 +281,8 @@ export default function App() {
           </button>
         </section>
         <footer>
-          Projeto de portfólio do Victor · React + Vite + TypeScript · contas e dados salvos
-          só neste navegador.
+          Projeto de portfólio do Victor · React + Vite + TypeScript · conta e dados no
+          banco (Vercel Blob privado), sincronizando entre aparelhos.
         </footer>
       </main>
     );
@@ -292,7 +304,7 @@ export default function App() {
 
       <p className="nota-exemplo">
         ⚠ Profissionais, clientes e horários são <strong>exemplos fictícios</strong>. Os
-        agendamentos da tua conta ficam salvos só neste navegador (localStorage).
+        agendamentos da tua conta ficam salvos no banco e sincronizam entre aparelhos.
       </p>
 
       <section className="resumo" aria-label="Resumo do dia">
@@ -510,8 +522,8 @@ export default function App() {
       </div>
 
       <footer>
-        Projeto de portfólio do Victor · React + Vite + TypeScript · dados fictícios, salvos só
-        no teu navegador.
+        Projeto de portfólio do Victor · React + Vite + TypeScript · dados da conta no
+        banco (Vercel Blob privado).
       </footer>
     </main>
   );

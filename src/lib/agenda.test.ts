@@ -16,6 +16,7 @@ import {
   proximosAgendamentos,
   receitaDoDia,
   receitaPorProfissional,
+  sanitizarAgendamentos,
   somarDias,
   telefoneValido,
   temConflito,
@@ -220,5 +221,25 @@ describe("exemplos fictícios", () => {
         ),
       ).toBe(false);
     }
+  });
+});
+
+describe("regressões da revisão 10x", () => {
+  const agora = { hojeISO: SEXTA, agoraMin: 0 };
+  const novo = { cliente: "Ana", telefone: "(11) 97777-6666", servicoId: "corte", profissionalId: "rafa", data: SEGUNDA, inicioMin: 540 };
+  it("data que não existe no calendário é erro (2026-13-01 passava!)", () => {
+    expect(validarNovoAgendamento({ ...novo, data: "2026-13-01" }, [], agora).join(" ")).toContain("Data inválida");
+    expect(validarNovoAgendamento({ ...novo, data: "2027-02-31" }, [], agora).join(" ")).toContain("Data inválida");
+    expect(validarNovoAgendamento({ ...novo, data: "9999-99-99" }, [], agora).length).toBeGreaterThan(0);
+  });
+  it("telefone com +55 do WhatsApp vale", () => {
+    expect(telefoneValido("+55 11 97777-6666")).toBe(true);
+    expect(telefoneValido("+55 (11) 3333-4444")).toBe(true);
+    expect(telefoneValido("+54 11 5555-0132")).toBe(false);
+  });
+  it("sanitizarAgendamentos filtra lixo do storage", () => {
+    const ok = ag({});
+    expect(sanitizarAgendamentos([ok, { id: 1 }, { ...ok, data: "2026-13-01" }, null])).toHaveLength(1);
+    expect(sanitizarAgendamentos("lixo")).toBeNull();
   });
 });
